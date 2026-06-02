@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI HSK Pronunciation Checker</title>
+    <style>
+        :root {
+            --primary: #e74c3c;
+            --success: #2ecc71;
+            --warning: #f39c12;
+            --info: #3498db;
+            --dark: #2c3e50;
+            --gray: #95a5a6;
+            --light: #f8f9fa;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: #f4f6f9;
+            margin: 0;
+            padding: 20px;
+            color: var(--dark);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 90vh;
+        }
+
+        .app-container {
+            max-width: 650px;
+            width: 100%;
+            background: white;
+            padding: 30px;
+            border-radius: 20px;
+            box-shadow: 0 10px 25px rgba(0,0,0,0.05);
+        }
+
+        header {
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        h1 {
+            color: var(--primary);
+            margin: 0 0 5px 0;
+            font-size: 28px;
+            text-transform: uppercase;
+            letter-spacing: 1px;
+        }
+
+        .desc {
+            font-size: 14px;
+            color: var(--gray);
+            margin: 0;
+        }
+
+        .level-selector {
+            display: flex;
+            justify-content: center;
+            gap: 10px;
+            margin-bottom: 30px;
+        }
+
+        .level-btn {
+            padding: 10px 24px;
+            border: 2px solid var(--primary);
+            background: transparent;
+            color: var(--primary);
+            font-weight: bold;
+            font-size: 15px;
+            border-radius: 30px;
+            cursor: pointer;
+            transition: all 0.3s ease;
+        }
+
+        .level-btn.active, .level-btn:hover {
+            background: var(--primary);
+            color: white;
+            box-shadow: 0 4px 10px rgba(231, 76, 60, 0.3);
+        }
+
+        .display-card {
+            background: var(--light);
+            border: 1px solid #eef2f5;
+            padding: 40px 20px;
+            border-radius: 16px;
+            text-align: center;
+            margin-bottom: 25px;
+        }
+
+        .hz-text {
+            font-size: 60px;
+            font-weight: bold;
+            margin: 0;
+            color: #1a202c;
+            letter-spacing: 4px;
+        }
+
+        .py-text {
+            font-size: 22px;
+            color: #4a5568;
+            margin: 15px 0 5px 0;
+            font-weight: 500;
+        }
+
+        .vn-text {
+            font-size: 16px;
+            color: var(--gray);
+            font-style: italic;
+            margin: 0;
+        }
+
+        .actions {
+            display: flex;
+            justify-content: center;
+            gap: 15px;
+            margin-bottom: 30px;
+            flex-wrap: wrap;
+        }
+
+        .btn {
+            padding: 12px 28px;
+            border: none;
+            border-radius: 50px;
+            font-size: 15px;
+            font-weight: bold;
+            cursor: pointer;
+            transition: transform 0.1s, background 0.2s;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+        }
+
+        .btn:active { transform: scale(0.98); }
+        .btn-tts { background: var(--warning); color: white; }
+        .btn-mic { background: var(--primary); color: white; }
+        .btn-next { background: var(--info); color: white; }
+
+        .btn-mic.listening {
+            background: #c0392b;
+            animation: radar 1.5s infinite;
+        }
+
+        @keyframes radar {
+            0% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0.7); }
+            70% { box-shadow: 0 0 0 10px rgba(231, 76, 60, 0); }
+            100% { box-shadow: 0 0 0 0 rgba(231, 76, 60, 0); }
+        }
+
+        .result-panel {
+            border-radius: 12px;
+            padding: 20px;
+            display: none;
+            animation: fadeIn 0.4s ease;
+        }
+
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+        
+        .res-success { background: #e8f8f0; border: 1px solid #d4edda; }
+        .res-fail { background: #fdf2f2; border: 1px solid #fde8e8; }
+
+        .res-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 15px;
+            border-bottom: 1px dashed rgba(0,0,0,0.1);
+            padding-bottom: 10px;
+        }
+
+        .res-title { font-size: 18px; font-weight: bold; }
+        .res-score { font-size: 26px; font-weight: 900; }
+
+        .analysis-item {
+            margin: 10px 0;
+            font-size: 16px;
+            line-height: 1.6;
+        }
+
+        /* Định dạng các ký tự phân tích */
+        .char-correct { color: var(--success); font-weight: bold; font-size: 22px; margin: 0 2px; }
+        .char-wrong { color: var(--primary); font-weight: bold; font-size: 22px; text-decoration: line-through; margin: 0 2px; }
+        .char-missing { color: var(--gray); font-weight: bold; font-size: 22px; border-bottom: 2px dotted var(--gray); margin: 0 2px; }
+        .char-extra { color: var(--warning); font-weight: bold; font-size: 18px; opacity: 0.8; margin: 0 2px; }
+    </style>
+</head>
+<body>
+
+<div class="app-container">
+    <header>
+        <h1>HSK Pronounce AI</h1>
+        <p class="desc">Phát âm mẫu và Phân tích chi tiết lỗi sai chuẩn Giản thể (HSK 1 - HSK 3)</p>
+    </header>
+
+    <div class="level-selector">
+        <button class="level-btn active" onclick="changeLevel('HSK1')">HSK 1</button>
+        <button class="level-btn" onclick="changeLevel('HSK2')">HSK 2</button>
+        <button class="level-btn" onclick="changeLevel('HSK3')">HSK 3</button>
+    </div>
+
+    <div class="display-card">
+        <p class="hz-text" id="target-word">你好</p>
+        <p class="py-text" id="target-pinyin">nǐ hǎo</p>
+        <p class="vn-text" id="target-meaning">Xin chào</p>
+    </div>
+
+    <div class="actions">
+        <button class="btn btn-tts" onclick="playSampleAudio()">🔊 Nghe thử</button>
+        <button class="btn btn-mic" id="mic-btn" onclick="handleMicClick()">🎤 Nhấn để đọc</button>
+        <button class="btn btn-next" onclick="loadNextWord()">Tiếp theo ➡️</button>
+    </div>
+
+    <div class="result-panel" id="result-panel">
+        <div class="res-header">
+            <span class="res-title" id="res-status">Đang phân tích...</span>
+            <span class="res-score" id="res-score-value">0%</span>
+        </div>
+        <div class="analysis-body">
+            <div class="analysis-item"><strong>Thiết bị nghe được:</strong> <span id="user-raw-speech" style="font-weight: 600; color: #34495e;">--</span></div>
+            <div class="analysis-item" style="margin-top: 15px;">
+                <strong>Đánh giá chi tiết từ gốc:</strong><br>
+                <div id="diff-output" style="margin-top: 8px; background: white; padding: 10px; border-radius: 8px; border: 1px solid #e2e8f0; display: inline-block;"></div>
+            </div>
+            <div class="analysis-item" id="error-explain" style="font-size: 14px; color: #555; font-style: italic;"></div>
+        </div>
+    </div>
+</div>
+
+<script>
+    // Kho dữ liệu từ vựng HSK 1 - 3 mẫu (Có thể tùy chỉnh hoặc thêm vào)
+    const hskDatabase = {
+        HSK1: [
+            { word: "谢谢", pinyin: "xièxie", meaning: "Cảm ơn" },
+            { word: "星期四", pinyin: "xīngqīsì", meaning: "Thứ năm" },
+            { word: "什么时候", pinyin: "shénme shíhou", meaning: "Khi nào / Lúc nào" },
+            { word: "高兴", pinyin: "gāoxìng", meaning: "Vui vẻ, mừng rỡ" }
+        ],
+        HSK2: [
+            { word: "公共汽车", pinyin: "gōnggòng qìchē", meaning: "Xe buýt" },
+            { word: "跑步", pinyin: "pǎobù", meaning: "Chạy bộ" },
+            { word: "可能", pinyin: "kěnéng", meaning: "Có khả năng, có thể" },
+            { word: "生病", pinyin: "shēngbìng", meaning: "Bị ốm, bị bệnh" }
+        ],
+        HSK3: [
+            { word: "突然", pinyin: "tūrán", meaning: "Đột nhiên, bỗng nhiên" },
+            { word: "感兴趣", pinyin: "gǎn xìngqù", meaning: "Có hứng thú, thích thú" },
+            { word: "影响", pinyin: "yǐngxiǎng", meaning: "Ảnh hưởng, tác động" },
+            { word: "虚拟机", pinyin: "xūnǐjī", meaning: "Máy ảo" }
+        ]
+    };
+
+    let currentLevel = 'HSK1';
+    let currentIndex = 0;
+    let isListening = false;
+    let recognition = null;
+
+    // Khởi tạo Web Speech Recognition (Google Engine)
+    const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (SpeechRecognition) {
+        recognition = new SpeechRecognition();
+        recognition.lang = 'zh-CN'; // Tiếng Trung giản thể chuẩn Phổ thông
+        recognition.continuous = false;
+        recognition.interimResults = false;
+
+        recognition.onresult = (event) => {
+            const speechResult = event.results[0][0].transcript;
+            evaluatePronunciation(speechResult);
+        };
+
+        recognition.onend = () => {
+            isListening = false;
+            updateMicButtonUI();
+        };
+
+        recognition.onerror = (e) => {
+            console.error(e);
+            alert("Không thể nhận diện âm thanh. Lỗi: " + e.error);
+        };
+    } else {
+        alert("Trình duyệt không hỗ trợ Web Speech API. Bạn nên dùng Google Chrome.");
+    }
+
+    // Phát âm mẫu sử dụng Web Speech Synthesis
+    function playSampleAudio() {
+        if ('speechSynthesis' in window) {
+            window.speechSynthesis.cancel(); // Dừng âm thanh đang phát dở (nếu có)
+            const currentWord = hskDatabase[currentLevel][currentIndex].word;
+            const utterance = new SpeechSynthesisUtterance(currentWord);
+            utterance.lang = 'zh-CN';
+            
+            // Tìm kiếm giọng đọc chất lượng tốt nhất của Google nếu có trên máy
+            const voices = window.speechSynthesis.getVoices();
+            const preferredVoice = voices.find(v => v.lang.includes('zh-CN') || v.lang.includes('zh_CN'));
+            if (preferredVoice) utterance.voice = preferredVoice;
+
+            window.speechSynthesis.speak(utterance);
+        } else {
+            alert("Trình duyệt của bạn không hỗ trợ tính năng phát âm thanh mẫu.");
+        }
+    }
+    if ('speechSynthesis' in window) { window.speechSynthesis.getVoices(); } // Kích hoạt nạp giọng nói sớm
+
+    // Điều khiển nút Microphone
+    function handleMicClick() {
+        if (!recognition) return;
+        if (!isListening) {
+            recognition.start();
+            isListening = true;
+            document.getElementById('mic-btn').innerHTML = "🛑 Đang nghe... Hãy đọc";
+            document.getElementById('mic-btn').classList.add('listening');
+        } else {
+            recognition.stop();
+        }
+    }
+
+    function updateMicButtonUI() {
+        const btn = document.getElementById('mic-btn');
+        btn.innerHTML = "🎤 Nhấn để đọc";
+        btn.classList.remove('listening');
+    }
+
+    // Thuật toán so sánh tìm chuỗi con dài nhất (LCS) để chỉ ra lỗi sai chuẩn xác
+    function getLCSDiff(target, user) {
+        const m = target.length;
+        const n = user.length;
+        const dp = Array.from({ length: m + 1 }, () => Array(n + 1).fill(0));
+
+        for (let i = 1; i <= m; i++) {
+            for (let j = 1; j <= n; j++) {
+                if (target[i - 1] === user[j - 1]) {
+                    dp[i][j] = dp[i - 1][j - 1] + 1;
+                } else {
+                    dp[i][j] = Math.max(dp[i - 1][j], dp[i][j - 1]);
+                }
+            }
+        }
+
+        // Truy vết ngược để dựng giao diện sửa lỗi
+        let i = m, j = n;
+        let diffResult = [];
+        let matchCount = 0;
+
+        while (i > 0 || j > 0) {
+            if (i > 0 && j > 0 && target[i - 1] === user[j - 1]) {
+                diffResult.unshift({ char: target[i - 1], type: 'correct' });
+                matchCount++;
+                i--; j--;
+            } else if (j > 0 && (i === 0 || dp[i][j - 1] >= dp[i - 1][j])) {
+                diffResult.unshift({ char: user[j - 1], type: 'extra' }); // Từ người học đọc thừa ra
+                j--;
+            } else {
+                diffResult.unshift({ char: target[i - 1], type: 'missing' }); // Từ người học bỏ sót/đọc sai hoàn toàn
+                i--;
+            }
+        }
+
+        // Tối ưu hóa hiển thị: Ghép cặp "bỏ sót" + "thừa từ" thành cặp "Đọc sai"
+        let optimizedDiff = [];
+        for (let k = 0; k < diffResult.length; k++) {
+            if (diffResult[k].type === 'missing' && diffResult[k+1] && diffResult[k+1].type === 'extra') {
+                optimizedDiff.push({ char: diffResult[k].char, type: 'wrong', wrongAs: diffResult[k+1].char });
+                k++; // Bỏ qua phần tử extra đứng sau vừa được xử lý
+            } else {
+                optimizedDiff.push(diffResult[k]);
+            }
+        }
+
+        return { optimizedDiff, matchCount };
+    }
+
+    // Đánh giá kết quả thu âm và chấm điểm
+    function evaluatePronunciation(speechResult) {
+        const targetWord = hskDatabase[currentLevel][currentIndex].word;
+        
+        // Làm sạch chuỗi đầu vào (bỏ các dấu câu do hệ thống tự thêm nếu có)
+        const cleanTarget = targetWord.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()？。，！]/g, "");
+        const cleanUser = speechResult.replace(/[.,\/#!$%\^&\*;:{}=\-_`~()？。，！]/g, "");
+
+        document.getElementById('user-raw-speech').innerText = cleanUser || "(Không nhận diện được từ nào)";
+
+        // Thực thi thuật toán đối chiếu chuỗi ký tự
+        const { optimizedDiff, matchCount } = getLCSDiff(cleanTarget, cleanUser);
+
+        // Tạo chuỗi HTML hiển thị kết quả phân tích
+        let htmlRender = "";
+        let hasWrong = false, hasMissing = false, hasExtra = false;
+
+        optimizedDiff.forEach(item => {
+            if (item.type === 'correct') {
+                htmlRender += `<span class="char-correct">${item.char}</span>`;
+            } else if (item.type === 'wrong') {
+                htmlRender += `<span class="char-wrong" title="Đọc sai thành: ${item.wrongAs}">${item.char}</span>`;
+                hasWrong = true;
+            } else if (item.type === 'missing') {
+                htmlRender += `<span class="char-missing" title="Bạn chưa đọc hoặc đọc thiếu từ này">${item.char}</span>`;
+                hasMissing = true;
+            } else if (item.type === 'extra') {
+                htmlRender += `<span class="char-extra" title="Từ này bị đọc thừa ra">(${item.char})</span>`;
+                hasExtra = true;
+            }
+        });
+
+        // Tính điểm: Phần trăm số ký tự khớp trên tổng số ký tự của từ mục tiêu
+        let score = Math.round((matchCount / cleanTarget.length) * 100);
+        if (score > 100) score = 100;
+
+        // Kết xuất chú thích lỗi sai cụ thể
+        let explanation = "💡 <b>Chú giải lỗi sai:</b> ";
+        let errors = [];
+        if (hasWrong) errors.push("<span style='color:var(--primary)'>Chữ gạch ngang đỏ</span> là chữ bạn phát âm chưa đúng.");
+        if (hasMissing) errors.push("<span style='color:var(--gray)'>Chữ gạch dưới xám</span> là chữ bạn đọc thiếu hoặc máy chưa nghe thấy.");
+        if (hasExtra) errors.push("<span style='color:var(--warning)'>Chữ trong ngoặc vàng</span> là âm thanh bạn bị thừa ra.");
+        
+        if (score === 100) {
+            explanation = "🎉 Tuyệt vời! Bạn phát âm hoàn toàn chính xác.";
+        } else {
+            explanation += errors.join(" ");
+        }
+
+        // Cập nhật giao diện hiển thị bảng điểm
+        const panel = document.getElementById('result-panel');
+        const scoreVal = document.getElementById('res-score-value');
+        const statusTitle = document.getElementById('res-status');
+        
+        document.getElementById('diff-output').innerHTML = htmlRender;
+        document.getElementById('error-explain').innerHTML = explanation;
+        scoreVal.innerText = `${score}%`;
+        panel.style.display = "block";
+
+        if (score >= 80) {
+            statusTitle.innerText = "Excellent / Chuẩn xác!";
+            panel.className = "result-panel res-success";
+        } else if (score >= 50) {
+            statusTitle.innerText = "Good / Khá tốt (Xem lỗi phía dưới):";
+            panel.className = "result-panel res-success";
+        } else {
+            statusTitle.innerText = "Try Again / Chưa đạt (Xem lỗi phía dưới):";
+            panel.className = "result-panel res-fail";
+        }
+    }
+
+    // Các hàm kiểm soát và chuyển giao diện từ vựng
+    function renderCurrentWord() {
+        const item = hskDatabase[currentLevel][currentIndex];
+        document.getElementById('target-word').innerText = item.word;
+        document.getElementById('target-pinyin').innerText = item.pinyin;
+        document.getElementById('target-meaning').innerText = item.meaning;
+        document.getElementById('result-panel').style.display = 'none';
+    }
+
+    function changeLevel(level) {
+        currentLevel = level;
+        currentIndex = 0;
+        const btns = document.querySelectorAll('.level-btn');
+        btns.forEach(b => b.classList.remove('active'));
+        event.target.classList.add('active');
+        renderCurrentWord();
+    }
+
+    function loadNextWord() {
+        currentIndex = (currentIndex + 1) % hskDatabase[currentLevel].length;
+        renderCurrentWord();
+    }
+
+    // Khởi động ứng dụng nạp từ đầu tiên
+    renderCurrentWord();
+</script>
+</body>
+  </html>
+  
